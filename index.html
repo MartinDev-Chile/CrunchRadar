@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crunch Radar</title>
+<style>
+:root{--ink:#22203a;--soft:#5f5b78;--line:#d6d2e3;--bg:#f5f3fa;--card:#fff;--main:#4c36a8;--tint:#e8e3f6;--hot:#b3261e;--calm:#226a54}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+main,header{max-width:860px;margin:auto;padding:20px}
+header{display:flex;justify-content:space-between;align-items:center}
+.name{font-weight:750;color:var(--main);font-size:1.2rem}
+h1{font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.15;margin:0 0 8px;text-wrap:balance}
+h2{font-size:1.2rem;margin:0}
+.lead{color:var(--soft);max-width:56ch;margin:0 0 22px}
+input,button{font:inherit;color:inherit}
+input{display:block;width:100%;margin-top:4px;padding:12px;border:1px solid #89839f;border-radius:8px;background:var(--card)}
+button{cursor:pointer;padding:10px 14px;border:1px solid var(--main);border-radius:8px;background:var(--card);color:var(--main);transition:transform .12s}
+button:active{transform:scale(.97)}
+.main{background:var(--main);color:#fff;font-weight:700}
+.big{font-size:1.1rem;padding:15px 22px}
+.link{border:0;background:none;text-decoration:underline;padding:8px 4px}
+:focus-visible{outline:3px solid #d08a00;outline-offset:2px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:30px 0 12px}
+.empty{background:var(--card);border:2px dashed var(--line);border-radius:12px;padding:36px 20px;text-align:center}
+.empty p{margin:0 0 16px;color:var(--soft)}
+.answer{border-radius:12px;padding:18px 20px;color:#fff;background:var(--calm)}
+.answer.hot{background:var(--hot)}
+.answer strong{font-size:1.35rem;display:block;line-height:1.25}
+.answer button{margin-top:12px;border-color:#fff;color:var(--ink)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:12px;list-style:none;margin:0;padding:0}
+.cards li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:2px}
+.cards li.new{animation:pop .5s ease-out;border-color:var(--main)}
+@keyframes pop{0%{transform:scale(.9);opacity:0}70%{transform:scale(1.03)}}
+.cards p{margin:0;overflow-wrap:anywhere}
+.title{font-weight:700}.sub{color:var(--soft);font-size:.94rem}.start{margin-top:6px!important}.late{color:var(--hot);font-weight:700}
+.acts{display:flex;gap:14px;margin-top:auto;padding-top:6px}
+.scroll{overflow-x:auto}
+.chart{display:flex;gap:6px;padding:8px 0}
+.day{flex:1 0 32px;text-align:center;font-size:.8rem;color:var(--soft)}
+.slot{height:100px;background:var(--tint);border-radius:4px;display:flex;align-items:flex-end;margin-bottom:4px}
+.fill{width:100%;background:var(--main);border-radius:4px}
+.day.due b{color:var(--hot)}
+dialog{width:min(480px,calc(100vw - 24px));border:0;border-radius:16px;padding:22px;color:var(--ink);background:var(--card)}
+dialog::backdrop{background:rgb(34 32 58/.6)}
+.top{display:flex;justify-content:space-between;align-items:center;color:var(--soft);font-size:.94rem}
+progress{width:100%;height:8px;accent-color:var(--main);margin:6px 0 18px}
+dialog h2{font-size:1.5rem;line-height:1.2;margin-bottom:14px;text-wrap:balance}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.opts button{padding:14px 10px}
+.opts [aria-pressed=true]{background:var(--main);color:#fff;font-weight:700}
+.err{color:var(--hot);font-weight:600;min-height:1.5em;margin:8px 0}
+.nav{display:flex;justify-content:space-between;gap:10px}
+.nav .main{flex:1;padding:13px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><span class="name">Crunch Radar</span><button id="lang" type="button"></button></header>
+<main>
+<h1 data-t="title"></h1><p class="lead" data-t="lead"></p>
+<div id="out"></div>
+<p id="say" role="status" class="sub"></p>
+</main>
+<dialog id="dlg" aria-labelledby="q">
+  <form id="form" novalidate>
+    <div class="top"><span id="count"></span><button class="link" type="button" id="close" data-t="close"></button></div>
+    <progress id="prog"></progress>
+    <h2 id="q"></h2>
+    <div id="body"></div>
+    <p class="err" id="err" role="alert"></p>
+    <div class="nav"><button type="button" id="back" data-t="back"></button><button class="main" id="next"></button></div>
+  </form>
+</dialog>
+<script src="logic.js"></script>
+<script>
+const T={
+en:{other:"Español",title:"See the crunch before it hits",lead:"Add your exams and assignments. You will see whether the work fits and when to start each one.",
+add:"Add exam or assignment",addMore:"Add another",empty:"Nothing added yet. A few quick questions and your first one is in.",sample:"See an example",list:"What you added",hoursBtn:"My study hours",
+close:"Close",back:"Back",next:"Next",save:"Save",count:(a,b)=>`Question ${a} of ${b}`,
+qKind:"What do you want to add?",kinds:["Exam","Assignment","Presentation","Other"],
+qName:"What is it called?",hName:"For example: Calculus midterm",
+qDue:"When is it?",due:"Date",dues:["Tomorrow","In 3 days","In 1 week","In 2 weeks"],
+qWork:"How hard is it?",works:["Easy (2 hours)","Medium (5 hours)","Hard (10 hours)","Very hard (20 hours)"],work:"Or write the hours you need",
+qStudy:"How many hours can you study per day?",weekday:"Monday to Friday",weekend:"Saturday and Sunday",
+eKind:"Choose one option.",eName:"Write a name.",eDue:"Choose a date from tomorrow on.",eWork:"Write between 0.5 and 200 hours.",eStudy:"Write between 0 and 16 hours.",
+fits:"Everything fits",fitsSub:"Start each one by the day on its card.",short:h=>`${h} hours do not fit before your deadlines`,move:(n,d,a)=>a!=="0"?`Best single change: move “${n}” to ${d}. ${a} hours would still not fit.`:`Best single change: move “${n}” to ${d}. Then everything fits.`,noMove:"Moving one deadline by up to a week does not help. Cut some work or ask to move more than one.",
+copy:"Copy a message for the teacher",copied:"Copied",copyFail:"Copying was blocked. Select this text:",start:d=>`Start by ${d}`,missing:h=>`${h} h do not fit`,when:(d,n)=>`${d}, in ${n} ${n===1?"day":"days"}`,past:"Already passed",need:h=>`${h} h of work`,edit:"Edit",remove:"Remove",chart:"Your next three weeks",added:n=>`Added: ${n}`,
+msg:(n,o,d)=>`Hello. Several deadlines fall close together, and the work does not fit in the days available. Would it be possible to move “${n}” from ${o} to ${d}? Thank you.`,s:["Calculus midterm","Physics lab report","History essay","Programming project"]},
+es:{other:"English",title:"Vea venir la semana imposible",lead:"Agregue sus pruebas y trabajos. Verá si alcanza el tiempo y cuándo empezar cada uno.",
+add:"Agregar prueba o trabajo",addMore:"Agregar otra",empty:"Aún no hay nada. Unas preguntas cortas y queda lista la primera.",sample:"Ver un ejemplo",list:"Lo que ha agregado",hoursBtn:"Mis horas de estudio",
+close:"Cerrar",back:"Atrás",next:"Siguiente",save:"Guardar",count:(a,b)=>`Pregunta ${a} de ${b}`,
+qKind:"¿Qué quiere agregar?",kinds:["Prueba","Trabajo","Presentación","Otro"],
+qName:"¿Cómo se llama?",hName:"Por ejemplo: Prueba de Cálculo",
+qDue:"¿Cuándo es?",due:"Fecha",dues:["Mañana","En 3 días","En 1 semana","En 2 semanas"],
+qWork:"¿Qué tan difícil es?",works:["Fácil (2 horas)","Media (5 horas)","Difícil (10 horas)","Muy difícil (20 horas)"],work:"O escriba las horas que necesita",
+qStudy:"¿Cuántas horas puede estudiar al día?",weekday:"Lunes a viernes",weekend:"Sábado y domingo",
+eKind:"Elija una opción.",eName:"Escriba un nombre.",eDue:"Elija una fecha desde mañana.",eWork:"Escriba entre 0,5 y 200 horas.",eStudy:"Escriba entre 0 y 16 horas.",
+fits:"Todo cabe",fitsSub:"Empiece cada una a más tardar el día que dice su tarjeta.",short:h=>`${h} horas no caben antes de sus entregas`,move:(n,d,a)=>a!=="0"?`El mejor cambio: mover «${n}» al ${d}. Aun así, ${a} horas no cabrían.`:`El mejor cambio: mover «${n}» al ${d}. Así todo cabe.`,noMove:"Mover una sola fecha hasta una semana no ayuda. Reduzca trabajo o pida mover más de una.",
+copy:"Copiar mensaje para el profesor",copied:"Copiado",copyFail:"No se pudo copiar. Seleccione este texto:",start:d=>`Empiece a más tardar el ${d}`,missing:h=>`${h} h no caben`,when:(d,n)=>`${d}, en ${n} ${n===1?"día":"días"}`,past:"Ya pasó",need:h=>`${h} h de trabajo`,edit:"Cambiar",remove:"Quitar",chart:"Sus próximas tres semanas",added:n=>`Agregado: ${n}`,
+msg:(n,o,d)=>`Hola. Varias entregas coinciden en pocos días y el trabajo no cabe en el tiempo disponible. ¿Sería posible mover «${n}» del ${o} al ${d}? Muchas gracias.`,s:["Prueba de Cálculo","Informe de Física","Ensayo de Historia","Proyecto de Programación"]}};
+const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const btn=(c,x,f)=>{const b=el("button",c,x);b.type="button";b.onclick=f;return b};
+let lang=new URLSearchParams(location.search).get("lang")||(navigator.language.startsWith("es")?"es":"en");if(!T[lang])lang="en";
+let s={tasks:[],weekday:2,weekend:4,asked:false},fresh=null;
+try{const o=JSON.parse(localStorage.crunch);if(Array.isArray(o.tasks)&&o.tasks.every(t=>Number.isInteger(t.due)&&t.hours>0)&&o.weekday>=0&&o.weekend>=0)s=o}catch{}
+const n=new Date(),today=Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())/86400000;
+const fmt=(d,o={weekday:"short",day:"numeric",month:"short"})=>new Date(d*86400000).toLocaleDateString(lang,{timeZone:"UTC",...o});
+const num=h=>(Math.round(h*10)/10).toLocaleString(lang);
+
+/* Step-by-step questions */
+let w=null;
+const read=(id)=>{const v=$(id).value.trim();return v===""?NaN:Number(v.replace(",","."))};
+function field(id,label,value,attrs={}){const l=el("label","",label),i=el("input");i.id=id;Object.assign(i,attrs);i.value=value??"";l.append(i);return l}
+function options(labels,pressed,pick){const o=el("div","opts");labels.forEach((x,i)=>{const b=btn("",x,()=>pick(i));b.setAttribute("aria-pressed",String(pressed(i)));o.append(b)});return o}
+const STEPS={
+  kind:{q:"qKind",draw:t=>[options(t.kinds,i=>w.d.kind===i,i=>{w.d.kind=i;go(1)})],check:t=>w.d.kind==null&&t.eKind},
+  name:{q:"qName",draw:t=>[field("f",t.hName,w.d.name,{maxLength:80,autocomplete:"off"})],check:t=>{w.d.name=$("f").value.trim();return !w.d.name&&t.eName}},
+  due:{q:"qDue",draw:t=>{const days=[1,3,7,14];return[options(t.dues,i=>w.d.due===today+days[i],i=>{$("f").value=Crunch.toISO(today+days[i]);go(1)}),field("f",t.due,w.d.due?Crunch.toISO(w.d.due):"",{type:"date",min:Crunch.toISO(today+1)})]},
+    check:t=>{const d=Crunch.toDay($("f").value);if(d===null||d<=today)return t.eDue;w.d.due=d}},
+  work:{q:"qWork",draw:t=>{const h=[2,5,10,20];return[options(t.works,i=>w.d.hours===h[i],i=>{$("f").value=h[i];go(1)}),field("f",t.work,w.d.hours,{inputMode:"decimal"})]},
+    check:t=>{const h=read("f");if(!(h>=.5&&h<=200))return t.eWork;w.d.hours=h}},
+  study:{q:"qStudy",draw:t=>[field("f",t.weekday,s.weekday,{inputMode:"decimal"}),el("br"),field("g",t.weekend,s.weekend,{inputMode:"decimal"})],
+    check:t=>{const a=read("f"),b=read("g");if(!(a>=0&&a<=16&&b>=0&&b<=16))return t.eStudy;w.study=[a,b]}}};
+function open(steps,d={}){w={steps,i:0,d:{...d}};step();$("dlg").showModal();focusFirst()}
+function focusFirst(){($("body").querySelector("input:not([type=date])")||$("body").querySelector("button,input")).focus()}
+function step(){const t=T[lang],k=STEPS[w.steps[w.i]],one=w.steps.length===1;$("q").textContent=t[k.q];$("body").replaceChildren(...k.draw(t));$("err").textContent="";
+  $("count").textContent=one?"":t.count(w.i+1,w.steps.length);$("prog").hidden=one;$("prog").max=w.steps.length;$("prog").value=w.i+1;
+  $("back").hidden=w.i===0;$("next").textContent=w.i===w.steps.length-1?t.save:t.next}
+function go(by){if(by>0){const e=STEPS[w.steps[w.i]].check(T[lang]);if(e){$("err").textContent=e;return}if(w.i===w.steps.length-1)return save()}w.i+=by;step();focusFirst()}
+function save(){
+  if(w.study){[s.weekday,s.weekend]=w.study;s.asked=true}
+  if(w.steps.includes("name")){const d={...w.d,id:w.d.id??crypto.getRandomValues(new Uint32Array(1))[0]};s.tasks=[...s.tasks.filter(x=>x.id!==d.id),d];fresh=d.id;$("say").textContent=T[lang].added(d.name)}
+  $("dlg").close();draw();$("add").focus()}
+const start=d=>open(["kind","name","due","work",...(s.asked?[]:["study"])],d);
+$("form").onsubmit=e=>{e.preventDefault();go(1)};$("back").onclick=()=>go(-1);$("close").onclick=()=>$("dlg").close();
+
+/* Main page */
+function draw(){
+  try{localStorage.crunch=JSON.stringify(s)}catch{}
+  const t=T[lang],out=$("out");document.documentElement.lang=lang;$("lang").textContent=t.other;
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t[e.dataset.t]);
+  const add=btn("main big",s.tasks.length?t.addMore:t.add,()=>start());add.id="add";
+  if(!s.tasks.length){const b=el("div","empty");b.append(el("p","",t.empty),add,el("br"),btn("link",t.sample,()=>{s={weekday:2,weekend:4,asked:false,tasks:t.s.map((name,i)=>({id:i+1,kind:[0,1,1,1][i],name,due:today+[6,7,7,15][i],hours:[8,6,7,10][i]}))};draw()}));out.replaceChildren(b);return}
+  const live=s.tasks.filter(x=>x.due>today),p=Crunch.plan(live,today,s),m=Crunch.bestMove(live,today,s),parts=[];
+  if(live.length){const box=el("div","answer"+(p.missing?" hot":""));box.append(el("strong","",p.missing?t.short(num(p.missing)):t.fits));
+    if(!p.missing)box.append(el("span","",t.fitsSub));else if(!m)box.append(el("span","",t.noMove));
+    else{const k=live.find(x=>x.id===m.id),to=fmt(k.due+m.by);box.append(el("span","",t.move(k.name,to,num(m.after))),el("br"));
+      const b=btn("",t.copy,async()=>{const x=t.msg(k.name,fmt(k.due),to);try{await navigator.clipboard.writeText(x);b.textContent=t.copied}catch{b.replaceWith(el("p","",t.copyFail+" "+x))}});box.append(b)}
+    parts.push(box)}
+  const bar=el("div","bar");bar.append(el("h2","",`${t.list} (${s.tasks.length})`),add);
+  const ul=el("ul","cards"),old=s.tasks.filter(x=>x.due<=today).map(x=>({...x,past:true}));
+  [...p.tasks,...old].forEach(x=>{const li=el("li",x.id===fresh?"new":"");li.append(el("p","sub",t.kinds[x.kind]??t.kinds[3]),el("p","title",x.name),el("p","sub",x.past?fmt(x.due):t.when(fmt(x.due),x.due-today)),el("p","sub",t.need(num(x.hours))),
+      el("p","start"+(x.missing?" late":""),x.past?t.past:x.missing?t.missing(num(x.missing)):t.start(fmt(x.start))));
+    const a=el("div","acts"),src=s.tasks.find(y=>y.id===x.id),e=btn("link",t.edit,()=>start(src)),r=btn("link",t.remove,()=>{s.tasks=s.tasks.filter(y=>y.id!==x.id);draw();$("add").focus()});
+    e.setAttribute("aria-label",t.edit+": "+x.name);r.setAttribute("aria-label",t.remove+": "+x.name);a.append(e,r);li.append(a);ul.append(li)});
+  fresh=null;parts.push(bar,ul);
+  const bar2=el("div","bar");bar2.append(el("h2","",t.chart),btn("",t.hoursBtn,()=>open(["study"])));
+  const chart=el("div","chart"),max=Math.max(s.weekday,s.weekend,.5);
+  for(let d=today;d<today+21;d++){const used=(p.days.get(d)||[]).reduce((a,x)=>a+x.hours,0),c=el("div","day"+(live.some(x=>x.due===d)?" due":"")),sl=el("div","slot"),f=el("div","fill");
+    f.style.height=used/max*100+"%";sl.append(f);c.append(sl,el("b","",fmt(d,{day:"numeric"})),el("div","",num(used)+" h"));chart.append(c)}
+  const sc=el("div","scroll");sc.tabIndex=0;sc.setAttribute("role","group");sc.setAttribute("aria-label",t.chart);sc.append(chart);parts.push(bar2,sc);out.replaceChildren(...parts);
+}
+$("lang").onclick=()=>{lang=lang==="en"?"es":"en";$("say").textContent="";draw()};
+draw();
+</script>
+</body>
+</html>
